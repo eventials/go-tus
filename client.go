@@ -42,13 +42,22 @@ func NewClient(url string, config *Config) (*Client, error) {
 		config.HttpClient = &http.Client{}
 	}
 
+	httpClient := config.HttpClient
+	if config.RequirePostQuantumTLS {
+		var err error
+		httpClient, err = newPostQuantumHTTPClient(httpClient)
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	return &Client{
 		Config:  config,
 		Url:     url,
 		Version: ProtocolVersion,
 		Header:  config.Header,
 
-		client: config.HttpClient,
+		client: httpClient,
 	}, nil
 }
 
@@ -60,6 +69,13 @@ func (c *Client) Do(req *http.Request) (*http.Response, error) {
 	req.Header.Set("Tus-Resumable", ProtocolVersion)
 
 	return c.client.Do(req)
+}
+
+// CloseIdleConnections closes the client's idle connections. With
+// RequirePostQuantumTLS the client uses its own copy of the HTTP transport, so
+// closing the connections of Config.HttpClient does not close these.
+func (c *Client) CloseIdleConnections() {
+	c.client.CloseIdleConnections()
 }
 
 // CreateUpload creates a new upload in the server.

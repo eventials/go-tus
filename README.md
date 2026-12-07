@@ -35,6 +35,40 @@ func main() {
 }
 ```
 
+## Post-quantum TLS
+
+To require TLS 1.3 with the hybrid `X25519MLKEM768` key exchange, build the
+application with Go 1.24 or newer, declare `go 1.24.0` or newer in the
+application's `go.mod` (or `go.work` in workspace mode), and enable
+`RequirePostQuantumTLS`:
+
+```go
+config := tus.DefaultConfig()
+config.RequirePostQuantumTLS = true
+client, err := tus.NewClient("https://tus.example.org/files", config)
+```
+
+The TLS endpoint (server or reverse proxy) must support `X25519MLKEM768`.
+The client rejects plain HTTP, including redirects and upload URLs, and does
+not fall back to classical key exchange. Certificate verification remains
+unchanged; the post-quantum protection is for key exchange, not certificate
+signatures.
+
+If `Config.HttpClient` is provided, its transport must be nil or a standard
+`*http.Transport` without custom TLS dialers or TLS protocol handlers. The
+client clones the transport before applying the TLS policy; use
+`client.CloseIdleConnections()` to close the cloned transport's idle
+connections.
+
+If the application keeps an older `go` directive while building with a newer
+toolchain, Go's compatibility defaults can disable ML-KEM. In that case run
+the application with `GODEBUG=tlsmlkem=1`. The `go` directive in go-tus itself
+does not need to change: the post-quantum implementation is built only with
+Go 1.24 or newer.
+
+When the option is off, the HTTP client's TLS defaults are unchanged and may
+still negotiate a hybrid exchange on supported Go versions.
+
 ## Example with resume
 
 ```go
