@@ -19,6 +19,11 @@ type Config struct {
 	Header http.Header
 	// HTTP Client
 	HttpClient *http.Client
+	// RequirePostQuantumTLS requires HTTPS with TLS 1.3 and the X25519MLKEM768
+	// hybrid key exchange. It requires Go 1.24 or newer. If HttpClient is set,
+	// its transport must be nil or a standard *http.Transport without custom
+	// TLS dialers or alternate TLS protocol handlers.
+	RequirePostQuantumTLS bool
 }
 
 // DefaultConfig return the default Client configuration.

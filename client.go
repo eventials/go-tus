@@ -42,13 +42,22 @@ func NewClient(url string, config *Config) (*Client, error) {
 		config.HttpClient = &http.Client{}
 	}
 
+	httpClient := config.HttpClient
+	if config.RequirePostQuantumTLS {
+		var err error
+		httpClient, err = newPostQuantumHTTPClient(httpClient)
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	return &Client{
 		Config:  config,
 		Url:     url,
 		Version: ProtocolVersion,
 		Header:  config.Header,
 
-		client: config.HttpClient,
+		client: httpClient,
 	}, nil
 }
 
