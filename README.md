@@ -56,7 +56,9 @@ signatures.
 
 If `Config.HttpClient` is provided, its transport must be nil or a standard
 `*http.Transport` without custom TLS dialers or TLS protocol handlers. The
-client clones the transport before applying the TLS policy.
+client clones the transport before applying the TLS policy; use
+`client.CloseIdleConnections()` to close the cloned transport's idle
+connections.
 
 If the application keeps an older `go` directive while building with a newer
 toolchain, Go's compatibility defaults can disable ML-KEM. In that case run

@@ -71,6 +71,13 @@ func (c *Client) Do(req *http.Request) (*http.Response, error) {
 	return c.client.Do(req)
 }
 
+// CloseIdleConnections closes the client's idle connections. With
+// RequirePostQuantumTLS the client uses its own copy of the HTTP transport, so
+// closing the connections of Config.HttpClient does not close these.
+func (c *Client) CloseIdleConnections() {
+	c.client.CloseIdleConnections()
+}
+
 // CreateUpload creates a new upload in the server.
 func (c *Client) CreateUpload(u *Upload) (*Uploader, error) {
 	if u == nil {

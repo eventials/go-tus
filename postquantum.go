@@ -7,6 +7,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"net/http"
+	"slices"
 )
 
 func newPostQuantumHTTPClient(client *http.Client) (*http.Client, error) {
@@ -27,6 +28,12 @@ func newPostQuantumHTTPClient(client *http.Client) (*http.Client, error) {
 		transport.TLSClientConfig = &tls.Config{}
 	}
 	tlsConfig := transport.TLSClientConfig
+	// Cloning a transport after net/http enabled HTTP/2 on it copies "h2" into the
+	// ALPN list, but not the HTTP/2 support, which net/http only enables by
+	// default on a transport without a TLS config.
+	if slices.Contains(tlsConfig.NextProtos, "h2") {
+		transport.ForceAttemptHTTP2 = true
+	}
 	if tlsConfig.MaxVersion != 0 && tlsConfig.MaxVersion < tls.VersionTLS13 {
 		return nil, errors.New("tus: post-quantum TLS requires TLS 1.3, but the HTTP client's maximum TLS version is lower")
 	}

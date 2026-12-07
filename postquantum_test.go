@@ -66,7 +66,7 @@ func TestPostQuantumTLSUpload(t *testing.T) {
 
 			client, err := NewClient(server.URL+"/files", config)
 			require.NoError(t, err)
-			defer client.client.CloseIdleConnections()
+			defer client.CloseIdleConnections()
 			upload := NewUploadFromBytes([]byte(payload))
 			uploader, err := client.CreateUpload(upload)
 			if tc.wantErr {
@@ -107,13 +107,54 @@ func TestPostQuantumTLSRejectsHTTP(t *testing.T) {
 	for _, endpoint := range []string{httpURL, server.URL + "/redirect", server.URL + "/files"} {
 		client, err := NewClient(endpoint, config)
 		require.NoError(t, err)
-		defer client.client.CloseIdleConnections()
+		defer client.CloseIdleConnections()
 		uploader, err := client.CreateUpload(NewUploadFromBytes([]byte("upload")))
 		if err == nil {
 			err = uploader.Upload()
 		}
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "post-quantum TLS requires HTTPS", endpoint)
+	}
+}
+
+func TestPostQuantumTLSKeepsHTTP2Setting(t *testing.T) {
+	t.Setenv("GODEBUG", "tlsmlkem=1")
+
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	server.EnableHTTP2 = true
+	server.StartTLS()
+	defer server.Close()
+	roots := x509.NewCertPool()
+	roots.AddCert(server.Certificate())
+
+	for _, tc := range []struct {
+		name      string
+		transport *http.Transport
+		wantProto string
+	}{
+		{name: "empty transport", transport: &http.Transport{}, wantProto: "HTTP/2.0"},
+		{
+			name:      "HTTP/2 disabled",
+			transport: &http.Transport{TLSNextProto: map[string]func(string, *tls.Conn) http.RoundTripper{}},
+			wantProto: "HTTP/1.1",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			config := DefaultConfig()
+			config.RequirePostQuantumTLS = true
+			config.HttpClient = &http.Client{Transport: tc.transport}
+			client, err := NewClient(server.URL, config)
+			require.NoError(t, err)
+			defer client.CloseIdleConnections()
+			client.client.Transport.(postQuantumTransport).TLSClientConfig.RootCAs = roots
+
+			req, err := http.NewRequest(http.MethodGet, server.URL, nil)
+			require.NoError(t, err)
+			res, err := client.Do(req)
+			require.NoError(t, err)
+			res.Body.Close()
+			require.Equal(t, tc.wantProto, res.Proto)
+		})
 	}
 }
 
