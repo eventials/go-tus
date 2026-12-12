@@ -9,6 +9,12 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+func TestEmptyUploadProgress(t *testing.T) {
+	u := NewUploadFromBytes(nil)
+	assert.True(t, u.Finished())
+	assert.Equal(t, int64(100), u.Progress())
+}
+
 func TestEncodedMetadata(t *testing.T) {
 	u := NewUploadFromBytes([]byte(""))
 	u.Metadata["filename"] = "foobar.txt"
